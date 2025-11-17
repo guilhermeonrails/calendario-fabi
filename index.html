@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendário Interativo Alura</title>
+    <!-- Carregando Tailwind CSS para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carregando Three.js para o fundo 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        /*
+        Paleta de Cores Alura (Adaptada):
+        --dark-blue: #051933 (Fundo Principal)
+        --teal-accent: #00A3A0 (Destaque Principal)
+        --orange-accent: #FF9900 (Destaque Secundário/Hover)
+        --light-text: #E0F7FA (Texto Quase Branco)
+        */
+        :root {
+            --dark-blue: #051933;
+            --teal-accent: #00A3A0;
+            --orange-accent: #FF9900;
+            --light-text: #E0F7FA;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--dark-blue);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            overflow: hidden; /* Evita barras de rolagem desnecessárias */
+        }
+
+        /* Container 3D para o fundo */
+        #three-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* Container principal do calendário */
+        .calendar-card {
+            position: relative;
+            z-index: 10; /* Fica acima do fundo 3D */
+            background-color: rgba(5, 25, 51, 0.95); /* Dark Blue com transparência */
+            backdrop-filter: blur(8px);
+            border: 2px solid var(--teal-accent);
+            box-shadow: 0 0 40px rgba(0, 163, 160, 0.5); /* Sombra Teal Pulsante */
+            animation: pulse-shadow 4s infinite alternate;
+            max-width: 90vw;
+            width: 800px;
+            padding: 2.5rem;
+            border-radius: 1.5rem;
+        }
+
+        @keyframes pulse-shadow {
+            from { box-shadow: 0 0 20px rgba(0, 163, 160, 0.4); }
+            to { box-shadow: 0 0 50px rgba(0, 163, 160, 0.8); }
+        }
+
+        .calendar-header {
+            color: var(--light-text);
+            display: flex;
+            align-items: center;
+            margin-bottom: 2rem;
+            animation: fadeInDown 1s ease-out;
+        }
+
+        /* Tabela */
+        .calendar-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 10px; /* Espaço entre as linhas */
+        }
+
+        .calendar-table th {
+            color: var(--teal-accent);
+            text-align: left;
+            padding: 0.75rem 0.5rem;
+            font-size: 1.1rem;
+            border-bottom: 2px solid var(--teal-accent);
+            animation: fadeIn 1s ease-out;
+        }
+
+        /* Linhas de Evento */
+        .event-row {
+            color: var(--light-text);
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            transform-origin: center;
+            opacity: 0; /* Começa invisível para animação */
+            animation: fadeInRight 0.5s ease-out forwards;
+        }
+
+        /* Animação de entrada das linhas (escalonada) */
+        .event-row:nth-child(2) { animation-delay: 0.2s; }
+        .event-row:nth-child(3) { animation-delay: 0.3s; }
+        .event-row:nth-child(4) { animation-delay: 0.4s; }
+        .event-row:nth-child(5) { animation-delay: 0.5s; }
+        .event-row:nth-child(6) { animation-delay: 0.6s; }
+        .event-row:nth-child(7) { animation-delay: 0.7s; }
+        .event-row:nth-child(8) { animation-delay: 0.8s; }
+        .event-row:nth-child(9) { animation-delay: 0.9s; }
+        .event-row:nth-child(10) { animation-delay: 1.0s; }
+
+
+        /* Efeito HOVER DYNAMIC (mudar cor de fundo e escala) */
+        .event-row:hover {
+            background-color: rgba(255, 153, 0, 0.15); /* Orange Accent */
+            transform: scale(1.02) translateY(-2px); /* Leve levantamento e escala */
+            box-shadow: 0 15px 30px rgba(255, 153, 0, 0.2);
+        }
+
+        .event-row td {
+            padding: 1rem 0.5rem;
+            border: none;
+        }
+
+        .event-row td:first-child {
+            border-top-left-radius: 0.75rem;
+            border-bottom-left-radius: 0.75rem;
+            font-weight: 600;
+        }
+
+        .event-row td:last-child {
+            border-top-right-radius: 0.75rem;
+            border-bottom-right-radius: 0.75rem;
+            text-align: right;
+        }
+
+        /* Animações Keyframes */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInRight {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Container do Fundo 3D (Three.js) -->
+    <div id="three-container"></div>
+
+    <!-- Card Principal do Calendário -->
+    <div class="calendar-card">
+        <header class="calendar-header">
+            <!-- Ícone de calendário com a cor Teal da Alura -->
+            <svg class="w-10 h-10 mr-4" fill="var(--teal-accent)" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M19 4h-1V3a1 1 0 00-2 0v1H8V3a1 1 0 00-2 0v1H5a3 3 0 00-3 3v12a3 3 0 003 3h14a3 3 0 003-3V7a3 3 0 00-3-3zm1 15a1 1 0 01-1 1H5a1 1 0 01-1-1V9h16zm-5-6h-3V11h3zm4-2a1 1 0 011-1H4V7a1 1 0 011-1h14a1 1 0 011 1z" />
+            </svg>
+            <h1 class="text-3xl font-bold">Calendário do Evento</h1>
+        </header>
+
+        <table class="calendar-table">
+            <thead>
+                <tr>
+                    <th>Evento</th>
+                    <th>Data</th>
+                    <th class="text-right">Horário</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Live de abertura -->
+                <tr class="event-row">
+                    <td>💻 Live de abertura</td>
+                    <td>17 de novembro de 2025</td>
+                    <td>18h30</td>
+                </tr>
+                <!-- Aula 01 no ar -->
+                <tr class="event-row">
+                    <td>🧑‍💻 Aula 01 no ar</td>
+                    <td>18 de novembro de 2025</td>
+                    <td>08h00</td>
+                </tr>
+                <!-- Aula 02 no ar -->
+                <tr class="event-row">
+                    <td>🧑‍💻 Aula 02 no ar</td>
+                    <td>19 de novembro de 2025</td>
+                    <td>08h00</td>
+                </tr>
+                <!-- Live intermediária -->
+                <tr class="event-row">
+                    <td>💻 Live intermediária</td>
+                    <td>19 de novembro de 2025</td>
+                    <td>18h30</td>
+                </tr>
+                <!-- Aula 03 no ar -->
+                <tr class="event-row">
+                    <td>🧑‍💻 Aula 03 no ar</td>
+                    <td>20 de novembro de 2025</td>
+                    <td>08h00</td>
+                </tr>
+                <!-- Aula 04 no ar -->
+                <tr class="event-row">
+                    <td>🧑‍💻 Aula 04 no ar</td>
+                    <td>21 de novembro de 2025</td>
+                    <td>08h00</td>
+                </tr>
+                <!-- Live de encerramento -->
+                <tr class="event-row">
+                    <td>💻 Live de encerramento</td>
+                    <td>24 de novembro de 2025</td>
+                    <td>18h30</td>
+                </tr>
+                <!-- Aulas disponíveis até -->
+                <tr class="event-row">
+                    <td>📚 Aulas disponíveis até</td>
+                    <td>24 de novembro de 2025</td>
+                    <td>23h59</td>
+                </tr>
+                <!-- Liberação do certificado -->
+                <tr class="event-row">
+                    <td>📜 Liberação do certificado</td>
+                    <td>01 de dezembro de 2025</td>
+                    <td>10h00</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- Configuração do Three.js para o Fundo 3D (Campo Estelar) ---
+        let scene, camera, renderer, particles;
+        const particleCount = 1000;
+        const container = document.getElementById('three-container');
+        const tealColor = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--teal-accent'));
+        const orangeColor = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--orange-accent'));
+
+        function initThreeJS() {
+            // 1. Scene
+            scene = new THREE.Scene();
+
+            // 2. Camera (Posicionada para o centro, com profundidade)
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 1000);
+            camera.position.z = 500;
+
+            // 3. Renderer (Para renderizar o gráfico na tela)
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // 4. Criação das Partículas
+            const geometry = new THREE.BufferGeometry();
+            const positions = [];
+            const colors = [];
+            const sizes = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                // Posições aleatórias em um cubo grande
+                positions.push(Math.random() * 2000 - 1000); // x
+                positions.push(Math.random() * 2000 - 1000); // y
+                positions.push(Math.random() * 2000 - 1000); // z
+
+                // Cores misturadas entre Teal e Laranja da Alura
+                const color = (i % 2 === 0) ? tealColor : orangeColor;
+                colors.push(color.r, color.g, color.b);
+
+                // Tamanhos aleatórios
+                sizes.push(Math.random() * 5 + 1);
+            }
+
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
+
+            // Material para as Partículas (Pontos)
+            const material = new THREE.PointsMaterial({
+                size: 4,
+                sizeAttenuation: true,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending,
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+
+            // Adicionar Event Listeners para Interatividade
+            window.addEventListener('resize', onWindowResize, false);
+            document.addEventListener('mousemove', onMouseMove, false);
+        }
+
+        // 5. Funções de Controle
+
+        // Responsividade
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Mouse Move (Interatividade: rotação baseada no mouse)
+        function onMouseMove(event) {
+            const mouseX = (event.clientX / window.innerWidth) - 0.5;
+            const mouseY = (event.clientY / window.innerHeight) - 0.5;
+            
+            // Rotação sutil do fundo 3D
+            particles.rotation.x = mouseY * 0.1;
+            particles.rotation.y = mouseX * 0.1;
+        }
+
+        // Loop de Animação
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Movimento constante para simular o "voo"
+            particles.position.z += 0.5;
+            if (particles.position.z > 1000) {
+                particles.position.z = -1000;
+            }
+
+            // Rotação lenta
+            particles.rotation.z += 0.0005;
+
+            renderer.render(scene, camera);
+        }
+        
+        // Inicia o ambiente 3D após o carregamento da página
+        window.onload = function() {
+            initThreeJS();
+            animate();
+        };
+
+    </script>
+</body>
+</html>
